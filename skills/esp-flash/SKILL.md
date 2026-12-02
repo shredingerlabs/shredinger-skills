@@ -8,9 +8,7 @@ description: Use when flashing or re-flashing any Espressif ESP board (ESP32, S2
 esptool 5.x + pyserial cover the ESP8266/ESP32 family here. Rig-agnostic: any
 /dev/tty*or passthrough alias. Rig-specific variants of these flows (bench
 watches, HIL shim) live in `esp32-bench-flash`. Any rig touch → invoke
-`hardware-in-loop` first. Scripts live in `scripts/` next to this file; the
-skill dir is EPHEMERAL — durable master is `build/esp-flash/skill/` under
-`/home/dev/project` (restore steps in its `README.md`).
+`hardware-in-loop` first. Scripts live in `scripts/` next to this file.
 
 ## Identify the port — `scripts/probe_serial.py`
 

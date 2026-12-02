@@ -5,10 +5,13 @@ General rig info that doesn't live in `picoscope.md` (scope specifics there).
 ## Port enumeration (Linux)
 
 ```bash
-ls -l /dev/ttyAMA* /dev/ttyACM* /dev/ttyUSB* 2>/dev/null
+ls -l /dev/hil/ 2>/dev/null        # HIL mode: what the container actually sees
+ls -l /dev/ttyAMA* /dev/ttyACM* /dev/ttyUSB* 2>/dev/null   # host side, or no HIL mode
 lsusb
 udevadm info -n /dev/ttyACM0 | grep -E "ID_VENDOR|ID_MODEL|ID_SERIAL"
 ```
+
+`lsusb` and `udevadm` are host-side tools. In the container, use the `/dev/hil` listing and, for the scope, the mounted `/dev/bus/usb/<bus>` dir.
 
 MicroPython-capable boards show up on:
 
@@ -16,9 +19,21 @@ MicroPython-capable boards show up on:
 - `/dev/ttyUSB*` — ESP32 (classic) with a USB-serial bridge (CP210x, CH340). The bridge presents as a different VID/PID than the native-USB boards.
 - `/dev/ttyAMA*` — Raspberry Pi GPIO UART. **Not a USB connection** — only seen when an ESP32 is wired to the Pi header.
 
-Port indices are not stable across replug. Always re-check `ls -l /dev/ttyACM* /dev/ttyUSB*` before connecting; do not hardcode a port that worked last session.
+Port indices are not stable across replug. Always re-check `ls -l /dev/ttyACM* /dev/ttyUSB*` before connecting; do not hardcode a port that worked last session. (Under HIL mode, re-check `ls -l /dev/hil/` — see below.)
 
 If multiple boards are plugged in, identify by serial: `mpremote connect list` shows the port-to-board mapping. Pin the port to a board by its USB serial (in `idf.py` / `mpremote` config) if you have more than one on the bench.
+
+## HIL mode port paths (container)
+
+Under HIL mode the container mounts `/dev/hil` live — changes on the host are visible without a container restart:
+
+- `/dev/hil/ttyACM0`, `/dev/hil/ttyUSB0` — real device nodes created by udev on the ADD event, named after the kernel name at that moment.
+- `/dev/hil/<VID>_<MODEL>_<SERIAL>` — stable symlinks udev retargets on every replug. **Prefer these** in configs and rig announcements; they survive re-enumeration.
+- The host's `/dev/ttyACM*` / `/dev/ttyUSB*` are invisible in the container — connect to `/dev/hil/...` only.
+- The scope is opened through the mounted bus dir (`/dev/bus/usb/<bus>`), not `/dev/scope0` — that symlink exists on the host only and anchors the bus mount.
+- `ttyAMA*` is passed straight through via `--device` and keeps its host name.
+- `mpremote connect list` may not see `/dev/hil` nodes (they sit outside pyserial's usual scan paths) — always pass the port explicitly.
+- Without HIL mode none of this exists: the container has no serial or USB devices at all. Getting there is the [setup-hardware-in-loop](../setup-hardware-in-loop/SKILL.md) skill's job.
 
 ## MicroPython workflow (`mpremote`)
 

@@ -1,11 +1,21 @@
 ---
 name: hardware-in-loop
-description: Use when the user works with a hardware rig — ESP32 (MicroPython), oscilloscope, Picoscope, or any bench setup connected to the host. Forces the agent to announce the rig, get user confirmation, and verify the MCU's file state before any flash, upload, or test. Trigger on: flashing, probing, scope, GPIO, rig, or bench setup.
+description: Use when the user works with a hardware rig — ESP32 (MicroPython), oscilloscope, Picoscope, or any bench setup connected to the host. Forces the agent to announce the rig, get user confirmation, and verify the MCU's file state before any flash, upload, or test. Trigger on: flashing, probing, scope, GPIO, rig, or bench setup. If the rig isn't visible in the container (/dev/hil missing or empty, USB/serial permission denied), run setup-hardware-in-loop first.
 ---
 
 # Hardware in the Loop
 
 The **rig** is the live hardware on the bench: MCU(s), scope, probes, wiring, voltages. Code that compiles is not code that runs, and code that runs is not code that runs on the right pins with the right wiring. This skill makes the rig visible before anything touches it.
+
+## HIL prerequisites
+
+Before the loop, check the rig is reachable at all. Under **HIL mode** the container sees serial devices as nodes under `/dev/hil` and the scope through the mounted USB bus dir — never the host's `/dev/ttyACM*` directly.
+
+```bash
+ls -l /dev/hil/ 2>/dev/null
+```
+
+Missing or empty → the rig can't be reached from here. Run the [setup-hardware-in-loop](../setup-hardware-in-loop/SKILL.md) skill first, then re-check.
 
 ## The loop
 
@@ -17,7 +27,7 @@ State the current setup, fully, as a fenced block. The user can't see your rig.
 
 ```
 ESP32-DevKitC (MicroPython v1.23.0)
-  USB:      /dev/ttyACM0
+  USB:      /dev/hil/ttyACM0 (host: /dev/ttyACM0)
   3V3 rail: on, measured 3.31 V
   GPIO map: GPIO25 -> LED; GPIO26 -> scope CH A
   Entry:    main.py (auto-boot)
@@ -62,3 +72,4 @@ Note any rig change in the session record — GPIO map updated, probe moved, sco
 
 - `picoscope.md` (project root) — Picoscope 2204A specifics: lib, block-mode cap, ctypes example, health check, pitfalls. Read it before any scope call.
 - [rig-reference.md](rig-reference.md) — port enumeration, MicroPython upload / REPL workflow, ESP32 voltage / pin limits, esptool firmware flash.
+- [setup-hardware-in-loop](../setup-hardware-in-loop/SKILL.md) — HIL mode setup: materializes the udev rule into the workspace, walks the user through the host install, enables the mode, applies the subgid fix. Run it when the HIL prerequisites check fails.
